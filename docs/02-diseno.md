@@ -1,4 +1,4 @@
-# Diseño del CU-01 "Ingresar a la sala"
+# Diseño del CU-01 "Registrarse y unirse a la sala"
 ## 1. Especificación del CU-01
 **Actor:** Jugador. **Objetivo:** entrar a la sala de espera y empezar la partida.
 **Precondición:** el broker y el ServidorSala están corriendo (en la versión mock no hace falta).
@@ -10,7 +10,7 @@
 4. El sistema muestra la **Sala de espera** con todos los jugadores (n/4), y los demás jugadores ven al nuevo **en tiempo real**.
 5. El jugador presiona **ESTOY LISTO**; su tarjeta muestra la palomita en todas las pantallas.
 6. Cuando hay al menos 2 jugadores y **todos están listos**, se muestra "La partida comenzará en 3...".
-7. El sistema muestra el **tablero** con las fichas de cada jugador en su base. Fin del caso de uso.
+7. Continúa en el **CU-02 Iniciar partida** (ver [03-partida.md](03-partida.md)). Fin del caso de uso.
 
 ### Flujos alternos
 
@@ -26,7 +26,7 @@
 
 ```
 ┌─────────────────── PRESENTACIÓN ───────────────────┐
-│ PantallaPerfil  PantallaSalaEspera  PantallaTablero │
+│ PantallaPerfil  PantallaSalaEspera  PantallaPartida │
 │                   ControlSala                       │  ← solo conoce IFachadaSala
 └──────────────────────────┬──────────────────────────┘
                            │ FabricaFachadas (único que conoce las clases concretas)
@@ -81,7 +81,7 @@
 |---|---|---|
 | `PantallaPerfil` | "Crea tu perfil de juego" | `continuar(nombre, avatar, color)` |
 | `PantallaSalaEspera` | "Sala de espera" (2/4) y "Todos listos, comenzará en 3..." | `confirmarListo()`, `salir()`, `cerrarAplicacion()` |
-| `PantallaTablero` | "La partida ha comenzado" | — |
+| `PantallaPartida` (Unidad III, sustituye a `PantallaTablero`) | "La partida ha comenzado" | la crea `ControlPartida` (ver 03-partida.md) |
 
 ---
 
@@ -134,9 +134,9 @@
 
 | Vista | Paquete en el modelo | Diagramas |
 |---|---|---|
-| Casos de uso | `Use Case Model` | **CU-01 Ingresar a la sala** (la especificación completa está en la *Documentation* del caso de uso) |
+| Casos de uso | `Use Case Model` | **CU-01 Registrarse y unirse a la sala** (la especificación completa está en la *Documentation* del caso de uso) |
 | Lógica · Análisis | `Logical View / Analisis / CU01_IngresarALaSala` | Clases de análisis CU-01 · DS Análisis CU-01 Flujo básico · DS Análisis CU-01 Flujos alternos |
-| Lógica · Diseño | `Logical View / Diseño` | Vista lógica de diseño: capas y paquetes (Unidad II) |
+| Lógica · Diseño | `Logical View / Diseño` | Vista lógica de diseño: capas y paquetes (Unidad III) |
 | Presentación | `Diseño / Presentacion` | Presentacion: diagrama de clases |
 | DTOs | `Diseño / Negocios / DTO` | DTOs: diagrama de clases |
 | Interfaces | `Diseño / Negocios / interfaces` | Interfaces del subsistema Sala |
@@ -147,5 +147,5 @@
 | Servidor | `Diseño / Negocios / ServidorSala` | (sus clases salen en el diagrama del subsistema Sala) |
 | Datos | `Diseño / Datos / Persistencia` | Persistencia: diagrama de clases |
 | Infraestructura | `Diseño / Infraestructura / Broker` | Broker: diagrama de clases |
-| Componentes | `Component View` | Vista de componentes (Unidad II): los 9 módulos y las interfaces `IFachadaSala` e `IPerfilDAO` |
-| Despliegue | `Deployment View` | Vista de despliegue (Unidad II) |
+| Componentes | `Component View` | Vista de componentes (Unidad III): los 12 módulos y sus interfaces |
+| Despliegue | `Deployment View` | Vista de despliegue (Unidad III) |

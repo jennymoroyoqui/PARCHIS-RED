@@ -27,10 +27,84 @@
         <module>Broker</module>
         <module>Sala</module>
         <module>ServidorSala</module>
+        <!-- Unidad III: la partida (CU-02 a CU-05), tambien por el broker -->
+        <module>InterfacesPartida</module>
+        <module>Partida</module>
+        <module>ServidorPartida</module>
     </modules>
 
     <properties>
         <maven.compiler.release>17</maven.compiler.release>
         <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
     </properties>
+
+    <!--
+        Ejecutables: los 4 modulos que tienen main (Broker, ServidorSala, ServidorPartida
+        y Presentacion) generan target/<Modulo>.jar con todas sus dependencias adentro.
+        Se corren con: java -jar Broker.jar
+    -->
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.apache.maven.plugins</groupId>
+                    <artifactId>maven-assembly-plugin</artifactId>
+                    <version>3.7.1</version>
+                    <configuration>
+                        <descriptorRefs>
+                            <descriptorRef>jar-with-dependencies</descriptorRef>
+                        </descriptorRefs>
+                        <archive>
+                            <manifest>
+                                <mainClass>${exec.mainClass}</mainClass>
+                            </manifest>
+                        </archive>
+                        <finalName>${project.artifactId}</finalName>
+                        <appendAssemblyId>false</appendAssemblyId>
+                        <attach>false</attach>
+                    </configuration>
+                    <executions>
+                        <execution>
+                            <id>ejecutable</id>
+                            <phase>package</phase>
+                            <goals>
+                                <goal>single</goal>
+                            </goals>
+                        </execution>
+                    </executions>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+    </build>
+
+    <profiles>
+        <profile>
+            <id>jar-broker</id>
+            <activation>
+                <file><exists>${basedir}/src/main/java/parchis/broker/MainBroker.java</exists></file>
+            </activation>
+            <build><plugins><plugin><artifactId>maven-assembly-plugin</artifactId></plugin></plugins></build>
+        </profile>
+        <profile>
+            <id>jar-servidor-sala</id>
+            <activation>
+                <file><exists>${basedir}/src/main/java/parchis/servidorsala/MainServidorSala.java</exists></file>
+            </activation>
+            <build><plugins><plugin><artifactId>maven-assembly-plugin</artifactId></plugin></plugins></build>
+        </profile>
+        <profile>
+            <id>jar-servidor-partida</id>
+            <activation>
+                <file><exists>${basedir}/src/main/java/parchis/servidorpartida/MainServidorPartida.java</exists></file>
+            </activation>
+            <build><plugins><plugin><artifactId>maven-assembly-plugin</artifactId></plugin></plugins></build>
+        </profile>
+        <profile>
+            <id>jar-cliente</id>
+            <activation>
+                <file><exists>${basedir}/src/main/java/parchis/presentacion/MainCliente.java</exists></file>
+            </activation>
+            <build><plugins><plugin><artifactId>maven-assembly-plugin</artifactId></plugin></plugins></build>
+        </profile>
+    </profiles>
 </project>

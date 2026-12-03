@@ -1,124 +1,133 @@
 Parchís en red
 
-Arquitectura de Software 
+Arquitectura de Software - Equipo 5
 
-Integrantes: Ricardo Félix Valenzuela, Jenny Alejandra Moroyoqui Molina y Juan Diego Peña Valenzuela.
+Integrantes: Ricardo Félix Valenzuela (CU-01 y CU-02), Jenny Alejandra Moroyoqui Molina (CU-03) y Juan Diego Peña Valenzuela (CU-04 y CU-05).
 
-Este proyecto implementa el **CU-01 "Ingresar a la sala"**: el jugador crea su perfil (nombre, avatar y color), entra a la sala de espera y confirma que está listo. Cuando todos están listos (mínimo 2) empieza la partida y se ve el tablero. Funciona **entre varias computadoras** usando el estilo **Message Broker**.
+Juego de parchís para 2 a 4 jugadores, cada uno en su computadora. Usa el estilo **Message Broker**: nadie habla directo con nadie, todos le mandan mensajes al broker y el broker se los reenvía a quien esté suscrito. Los perfiles y las estadísticas se guardan en MySQL.
+
+| CU | Nombre | Qué hace |
+|---|---|---|
+| CU-01 | Registrarse y unirse a la sala | Crear el perfil (nombre, avatar y color), entrar a la sala de espera y presionar ESTOY LISTO |
+| CU-02 | Iniciar partida | Cuando todos están listos (mínimo 2) se crea la partida y todos ven el tablero |
+| CU-03 | Lanzar dado y mover ficha | El jugador en turno tira los dos dados y elige qué ficha mover |
+| CU-04 | Abandonar partida | El jugador sale (o se cae su conexión) y los demás siguen jugando |
+| CU-05 | Terminar partida y registrar estadísticas | Pantalla del ganador y se guardan las estadísticas en MySQL |
 
 ---
 
 ## 1. La idea en un dibujo
 
 ```
-  Computadora 2                  Computadora 1
- ┌──────────────┐        ┌────────────────────────────────┐
- │ Presentacion │        │  Presentacion (otro jugador)   │
- │ ControlSala  │        │                                │
- │ FachadaSala ─┼──┐     │       ┌──────────┐             │
- └──────────────┘  └─────┼──────▶│  BROKER  │◀── FachadaSala
-                         │       └────┬─────┘             │
-                         │            │                   │
-                         │      ServidorSala ── MySQL     │
-                         └────────────────────────────────┘
+  Computadora 2                          Computadora 1
+ ┌──────────────┐        ┌──────────────────────────────────────────┐
+ │ Presentacion │        │  Presentacion (otro jugador)             │
+ │ ControlSala  │        │                                          │
+ │ ControlPartida        │            ┌──────────┐                  │
+ │ FachadaSala ─┼──┐     │            │  BROKER  │◀── fachadas del  │
+ │ FachadaPartida  └─────┼───────────▶│          │    jugador 1     │
+ └──────────────┘        │            └────┬─────┘                  │
+                         │        ┌────────┴────────┐               │
+                         │   ServidorSala     ServidorPartida       │
+                         │        └────── MySQL ────┘               │
+                         └──────────────────────────────────────────┘
 ```
 
-* Nadie habla directo con nadie: **todos le mandan mensajes al broker** y el broker se los reenvía a quien esté suscrito a ese canal.
-* El **ServidorSala** tiene la sala "oficial" y aplica las reglas (nombre repetido, color ocupado, etc.).
-* Cada computadora solo necesita saber **la IP del broker**.
+* El **ServidorSala** tiene la sala "oficial" (nombres, colores, quién está listo) y guarda los perfiles.
+* El **ServidorPartida** tiene la partida "oficial" y las reglas (`PartidaBO`). Cuando la sala avisa que todos están listos crea la partida, y al final guarda las estadísticas.
+* Cada computadora solo necesita saber **la IP del broker** (`parchis.properties`).
+
+Canales del broker:
+
+```
+sala.peticiones      jugadores ──▶ ServidorSala       (ENTRAR, LISTO, SALIR)
+sala.eventos         ServidorSala ──▶ todos           (SALA_ACTUALIZADA)
+partida.peticiones   jugadores ──▶ ServidorPartida    (UNIRSE, LANZAR_DADO, MOVER_FICHA, ABANDONAR)
+partida.eventos      ServidorPartida ──▶ todos        (PARTIDA_ACTUALIZADA)
+cliente.<id>         un servidor ──▶ un jugador       (RESPUESTA: ok o error)
+broker.desconexiones broker ──▶ servidores            (DESCONECTADO)
+```
 
 ## 2. Módulos (= componentes del diagrama)
 
 | Módulo | Capa | Qué tiene |
 |---|---|---|
-| `DTOs` | Negocio (DTO) | `PerfilDTO`, `JugadorDTO`, `SalaDTO`, `RespuestaDTO`, `ColorFicha`, `ProtocoloSala` |
+| `DTOs` | Negocio (DTO) | Sala: `PerfilDTO`, `JugadorDTO`, `SalaDTO`, `RespuestaDTO`, `ColorFicha`, `ProtocoloSala`. Partida: `PartidaDTO`, `JugadorPartidaDTO`, `MovimientoDTO`, `RespuestaPartidaDTO`, `ProtocoloPartida` |
 | `InterfacesSala` | Negocio (interfaces) | `IFachadaSala`, `IObservadorSala`, `SalaException` |
-| `SalaMock` | Negocio (mock) | `FachadaSalaMock`: guarda todo en memoria (Hito 2A) |
-| `Sala` | Negocio (subsistema real) | `FachadaSala`: habla con el servidor por el broker (Hito 2B) |
-| `Fabrica` | — | `FabricaFachadas`: el **único** que conoce el mock y la fachada real |
-| `Presentacion` | Presentación | Pantallas Swing + `ControlSala` + `MainCliente` |
+| `InterfacesPartida` | Negocio (interfaces) | `IFachadaPartida`, `IObservadorPartida`, `PartidaException` |
+| `SalaMock` | Negocio (mock) | `FachadaSalaMock`: la sala en memoria, sin red |
+| `Sala` | Negocio (subsistema) | `FachadaSala`: habla con el ServidorSala por el broker |
+| `Partida` | Negocio (subsistema) | `FachadaPartida`: habla con el ServidorPartida por el broker |
+| `Fabrica` | — | `FabricaFachadas`: el **único** que conoce las fachadas concretas |
+| `Presentacion` | Presentación | Pantallas Swing, `ControlSala`, `ControlPartida`, `MainCliente` |
 | `Broker` | Infraestructura | `ServidorBroker`, `ClienteBroker`, `Mensaje` y el prototipo |
 | `ServidorSala` | Negocio (servidor) | `ServicioSala`, `SalaBO`, `PerfilBO`, `MainServidorSala` |
-| `Persistencia` | Datos | `IPerfilDAO`, `PerfilDAOMySQL` (todo el SQL), `FabricaDAO` |
+| `ServidorPartida` | Negocio (servidor) | `ServicioPartida`, `PartidaBO` (reglas), `Jugador`, `Ficha`, `Dado`, `Tablero`, `EstadisticasBO`, `MainServidorPartida` |
+| `Persistencia` | Datos | DAOs de perfiles, estadísticas y partidas (todo el SQL), `FabricaDAO`, `ConexionBD` |
 
-Más detalle en [docs/02-diseno.md](docs/02-diseno.md).
+Las pantallas solo conocen `IFachadaSala` e `IFachadaPartida`; el módulo `Presentacion` no depende del `Broker`. Más detalle en [docs/02-diseno.md](docs/02-diseno.md) (sala) y [docs/03-partida.md](docs/03-partida.md) (partida).
 
 ## 3. Cómo abrirlo
 
-1. NetBeans → **File → Open Project** → seleccionar la carpeta `parchis-red`.
-2. Clic derecho al proyecto **Parchis en red** → **Clean and Build**. Debe decir `BUILD SUCCESS`.
-3. Para correr un módulo: en el nodo **Modules**, doble clic al módulo (se abre como proyecto) → clic derecho → **Run**.
+1. NetBeans → **File → Open Project** → la carpeta del repositorio.
+2. Clic derecho al proyecto **Parchis en red** → **Clean and Build**. Debe decir `BUILD SUCCESS` (también corre las pruebas de `PartidaBOTest`).
+3. Cada módulo deja su .jar en `target/`: `Broker/target/Broker.jar`, `ServidorSala/target/ServidorSala.jar`, `ServidorPartida/target/ServidorPartida.jar` y `Presentacion/target/Presentacion.jar`.
 
 Necesitan JDK 17 o más nuevo. MySQL solo hace falta en la computadora 1.
 
 ## 4. Cómo correrlo
 
-El sistema son **3 programas** que corren al mismo tiempo: **Broker**, **ServidorSala** y **Presentacion** (una ventana por jugador). "Parchis en red" solo sirve para compilar (**Clean and Build**); no se corre.
+Son **4 programas**: **Broker**, **ServidorSala**, **ServidorPartida** y **Presentacion** (uno por jugador). El orden siempre es Broker → ServidorSala → ServidorPartida → Presentacion.
 
-Para correr un módulo: en **Parchis en red → Modules**, doble clic al módulo (aparece como proyecto en la lista) → clic derecho → **Run**. El orden siempre es **Broker → ServidorSala → Presentacion**.
+Desde NetBeans: en **Parchis en red → Modules**, doble clic al módulo (se abre como proyecto) → clic derecho → **Run**. Con los .jar: `java -jar Broker.jar`, etc.
 
-### a) Con el mock (una sola computadora, Hito 2A)
+### a) MySQL (una vez, en la computadora 1)
 
-1. En `Fabrica/.../FabricaFachadas.java` poner `USAR_MOCK = true`.
-2. Clean and Build y correr **Presentacion** (con el mock no hacen falta Broker ni ServidorSala).
-3. El mock ya tiene a **Sofia (rojo, lista)**, así que:
-   * escribe `Sofia` → falla A2 (nombre en uso);
-   * elige el color rojo → falla A3 (color ocupado);
-   * entra con otro nombre y color → ESTOY LISTO → empieza la partida (tú y Sofia).
+1. En MySQL Workbench correr `Persistencia/sql/parchis.sql` (crea las tablas `perfiles`, `estadisticas` y `partidas`).
+2. Copiar `bd.properties.ejemplo` como `bd.properties` en `ServidorSala/` y en `ServidorPartida/` (o junto a los .jar) y escribir la contraseña. **Ese archivo no se sube a GitHub.**
 
-> Con el mock cada ventana tiene su propia sala en memoria: si abren dos Presentacion **no se ven entre ellas**. Para varios jugadores de verdad usen la opción b).
+Sin MySQL el juego funciona igual, pero los servidores muestran `ERROR de base de datos` y no se guarda nada.
 
 ### b) En red en UNA sola computadora (2 a 4 jugadores)
 
-Sirve para probar todo sin otra computadora.
+1. `Presentacion/parchis.properties` debe decir `broker.host=localhost` (así viene en GitHub).
+2. Run **Broker** → esperar `Broker escuchando en el puerto 5000`.
+3. Run **ServidorSala** → esperar `Esperando jugadores...`.
+4. Run **ServidorPartida** → esperar `Esperando a que empiece una partida...`.
+5. Run **Presentacion** una vez por jugador (cada Run abre otra ventana).
+6. En cada ventana: nombre, avatar y un color **distinto** → CONTINUAR → ESTOY LISTO.
+7. Cuando todos están listos empieza la cuenta regresiva y se abre el tablero. El jugador en turno presiona LANZAR DADOS y da clic en una ficha marcada.
 
-1. Revisa que `FabricaFachadas.java` tenga `USAR_MOCK = false` y que `Presentacion/parchis.properties` diga `broker.host=localhost` (así vienen en GitHub).
-2. *(Opcional)* MySQL: correr `Persistencia/sql/parchis.sql` y crear `ServidorSala/bd.properties` (pasos 1 y 2 de la opción c). Sin MySQL también funciona: los jugadores entran, pero el perfil no se guarda y ServidorSala muestra `ERROR de base de datos`.
-3. **Parchis en red** → clic derecho → **Clean and Build** → `BUILD SUCCESS`.
-4. Run **Broker** → esperar `[Broker] Broker escuchando en el puerto 5000`.
-5. Run **ServidorSala** → esperar `[ServidorSala] Conectado al broker en localhost:5000. Esperando jugadores...`.
-6. Run **Presentacion** → ventana del jugador 1.
-7. Run **Presentacion** otra vez → ventana del jugador 2 (NetBeans abre otra pestaña de salida). Repetir para el 3 y el 4.
-8. En cada ventana: nombre, avatar y un color **distinto** → CONTINUAR. Todas las ventanas se ven en la sala de espera.
-9. Todos presionan **ESTOY LISTO** (mínimo 2) → cuenta regresiva → tablero.
+### c) En varias computadoras
 
-Para volver a empezar: detener todo con el **cuadro rojo (Stop)** de cada pestaña de salida y repetir desde el paso 4.
+**Computadora 1:** MySQL, Broker, ServidorSala, ServidorPartida y (si quieren) un jugador. El Broker imprime las IPs de la computadora; anoten la de la red WiFi. Si Windows pregunta por el firewall → **Permitir acceso** a Java en redes privadas.
 
-### c) En red (dos computadoras, Hito 2B)
+**Las demás:** solo `Presentacion.jar` y `parchis.properties`, con `broker.host=` la IP de la computadora 1. Ese cambio no se sube a GitHub. Todas en la **misma red**.
 
-**Computadora 1** (la que tiene MySQL):
+### d) Con el mock (sin red, solo la sala)
 
-1. En MySQL Workbench correr `Persistencia/sql/parchis.sql`.
-2. Copiar `ServidorSala/bd.properties.ejemplo` como `ServidorSala/bd.properties` y escribir la contraseña. **Ese archivo no se sube a GitHub.**
-3. Correr **Broker** (`MainBroker`). Imprime las IPs de la computadora; anoten la de la red WiFi. Si Windows pregunta por el firewall → **Permitir acceso** a Java en redes privadas.
-4. Correr **ServidorSala** (`MainServidorSala`).
-5. Correr **Presentacion** (jugador 1).
+En `Fabrica/.../FabricaFachadas.java` poner `USAR_MOCK = true` y correr solo **Presentacion**. El mock ya tiene a **Sofia (rojo, lista)**: sirve para probar los flujos alternos del CU-01. La partida siempre es en red.
 
-**Computadora 2** (no necesita MySQL, Broker ni ServidorSala):
+### e) Opciones
 
-1. En `Presentacion/parchis.properties` cambiar `broker.host=localhost` por la IP de la computadora 1. Ese cambio no se sube a GitHub.
-2. Correr **Presentacion** (jugador 2).
+* **Otro puerto** (en algunas Windows el 5000 ya está ocupado): `java -jar Broker.jar 6060`, `java -jar ServidorSala.jar localhost 6060`, `java -jar ServidorPartida.jar localhost 6060` y en `parchis.properties`: `broker.puerto=6060`.
+* **Partida corta** (gana el que mete 1 ficha): `java -jar ServidorPartida.jar localhost 5000 1`.
+* **Servidor en otra computadora:** el primer parámetro es la IP del broker.
 
-Las dos computadoras deben estar en la **misma red WiFi**.
-
-### d) Prototipo del estilo (dos computadoras se mandan un mensaje)
-
-Computadora 1: correr `MainBroker` y luego `Broker/.../prototipo/PrototipoMensaje.java` (clic derecho → Run File).
-Computadora 2: correr `PrototipoMensaje` y escribir la IP de la computadora 1. Lo que escriban en una aparece en la otra, **pasando por el broker**.
-
-### e) Si algo falla
+### f) Si algo falla
 
 | Lo que sale | Por qué | Qué hacer |
 |---|---|---|
-| `No se pudo conectar con el broker` (en Presentacion o ServidorSala) | El Broker no está corriendo | Correr primero **Broker** y esperar `escuchando en el puerto` |
-| El Broker se cierra con `BindException` o `Address already in use` | Otro programa ya usa el puerto 5000 (pasa en algunas Windows y en Mac por AirPlay) | Cambiar el puerto (abajo) |
+| `No se pudo conectar con el broker` | El Broker no está corriendo o la IP está mal | Correr primero **Broker**; revisar `parchis.properties` |
+| El Broker se cierra con `BindException` | Otro programa ya usa el puerto 5000 | Usar otro puerto (opción e) |
 | `El servidor de la sala no respondió` | ServidorSala no está corriendo | Correr **ServidorSala** |
-| `[PerfilBO] ERROR de base de datos` | No hay MySQL, no se corrió el script o la contraseña está mal | Revisar los pasos 1 y 2 de la opción c). El juego sigue funcionando |
-| La computadora 2 no conecta | IP equivocada, otra red o el firewall | Misma WiFi, la IP que imprimió el Broker y **Permitir acceso** en el firewall |
-
-**Cambiar el puerto:** poner el mismo número (por ejemplo `6060`) en `Broker/.../ServidorBroker.java` (`PUERTO_POR_DEFECTO`) y en `Presentacion/parchis.properties` (`broker.puerto`), y hacer **Clean and Build** de **Parchis en red**. En la prueba con dos computadoras, las dos deben usar el mismo puerto.
+| `El servidor de la partida no respondió` | ServidorPartida no está corriendo | Correr **ServidorPartida** y volver a entrar |
+| `ERROR de base de datos` | No hay MySQL, no se corrió el script o la contraseña está mal | Revisar la opción a). El juego sigue funcionando |
+| Otra computadora no conecta | IP equivocada, otra red o el firewall | Misma WiFi, la IP que imprimió el Broker y **Permitir acceso** |
 
 ## 5. Documentos
 
-* [docs/01-estilo-message-broker.md](docs/01-estilo-message-broker.md): justificación del estilo con los escenarios de calidad.
-* [docs/02-diseno.md](docs/02-diseno.md): CU-01, capas, componentes, DTOs, pantallas y qué dibujar en StarUML.
+* [docs/01-estilo-message-broker.md](docs/01-estilo-message-broker.md): el estilo, los canales y los escenarios de calidad.
+* [docs/02-diseno.md](docs/02-diseno.md): CU-01, capas, componentes, DTOs y pantallas.
+* [docs/03-partida.md](docs/03-partida.md): CU-02 a CU-05, reglas, subsistema Partida y estadísticas.
+* El modelo de StarUML (4+1 vistas), los .jar y el reporte final se entregan aparte (Google Drive y la tarea).

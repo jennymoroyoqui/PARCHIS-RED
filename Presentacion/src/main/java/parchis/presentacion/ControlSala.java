@@ -5,6 +5,7 @@ import javax.swing.SwingUtilities;
 import parchis.dtos.ColorFicha;
 import parchis.dtos.PerfilDTO;
 import parchis.dtos.SalaDTO;
+import parchis.fabrica.FabricaFachadas;
 import parchis.interfaces.IFachadaSala;
 import parchis.interfaces.IObservadorSala;
 import parchis.interfaces.SalaException;
@@ -149,9 +150,24 @@ public class ControlSala implements IObservadorSala {
         return null;   // todo bien
     }
 
+    /** CU-02: termina la cuenta regresiva y la partida la maneja ControlPartida. */
     private void mostrarTablero(SalaDTO sala) {
         pantallaSala.dispose();
         pantallaSala = null;
-        new PantallaTablero(sala).setVisible(true);
+        ControlPartida controlPartida = new ControlPartida(FabricaFachadas.crearFachadaPartida(), nombreLocal, this);
+        controlPartida.iniciar();
+    }
+
+    /** Lo usa ControlPartida cuando el jugador abandona o termina la partida. */
+    void salirDeSala() {
+        if (nombreLocal == null) {
+            return;
+        }
+        try {
+            fachada.salirDeSala(nombreLocal);
+        } catch (SalaException e) {
+            System.out.println("[ControlSala] No se pudo avisar la salida: " + e.getMessage());
+        }
+        nombreLocal = null;
     }
 }

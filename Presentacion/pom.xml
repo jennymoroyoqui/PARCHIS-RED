@@ -33,6 +33,11 @@
         </dependency>
         <dependency>
             <groupId>itson.parchis</groupId>
+            <artifactId>InterfacesPartida</artifactId>
+            <version>1.0</version>
+        </dependency>
+        <dependency>
+            <groupId>itson.parchis</groupId>
             <artifactId>Fabrica</artifactId>
             <version>1.0</version>
         </dependency>

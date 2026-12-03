@@ -5,6 +5,8 @@ import java.io.FileInputStream;
 import java.io.IOException;
 import java.util.Properties;
 import parchis.interfaces.IFachadaSala;
+import parchis.interfaces.partida.IFachadaPartida;
+import parchis.partida.FachadaPartida;
 import parchis.sala.FachadaSala;
 import parchis.salamock.FachadaSalaMock;
 
@@ -36,6 +38,14 @@ public final class FabricaFachadas {
         int puerto = Integer.parseInt(config.getProperty("broker.puerto", "5000").trim());
         System.out.println("[Fabrica] Se usara la FachadaSala real. Broker en " + host + ":" + puerto);
         return new FachadaSala(host, puerto);
+    }
+
+    /** La partida siempre es en red (no tiene mock); usa el mismo broker que la sala. */
+    public static IFachadaPartida crearFachadaPartida() {
+        Properties config = leerConfiguracion();
+        String host = config.getProperty("broker.host", "localhost").trim();
+        int puerto = Integer.parseInt(config.getProperty("broker.puerto", "5000").trim());
+        return new FachadaPartida(host, puerto);
     }
 
     private static Properties leerConfiguracion() {
