@@ -13,5 +13,26 @@ CREATE TABLE IF NOT EXISTS perfiles (
     fecha_registro  DATETIME    NOT NULL DEFAULT CURRENT_TIMESTAMP
 );
 
+-- Estadisticas acumuladas de cada jugador (CU-05). Se actualizan al terminar cada partida.
+CREATE TABLE IF NOT EXISTS estadisticas (
+    id                    INT AUTO_INCREMENT PRIMARY KEY,
+    nombre                VARCHAR(15) NOT NULL UNIQUE,
+    partidas_jugadas      INT NOT NULL DEFAULT 0,
+    partidas_ganadas      INT NOT NULL DEFAULT 0,
+    partidas_abandonadas  INT NOT NULL DEFAULT 0,
+    fichas_comidas        INT NOT NULL DEFAULT 0,
+    FOREIGN KEY (nombre) REFERENCES perfiles(nombre)
+);
+
+-- Cada partida que se termino (CU-05).
+CREATE TABLE IF NOT EXISTS partidas (
+    id                INT AUTO_INCREMENT PRIMARY KEY,
+    ganador           VARCHAR(15) NOT NULL,
+    numero_jugadores  INT NOT NULL,
+    fecha             DATETIME NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+
 -- Para revisar que se guardaron (evidencia para las pruebas):
 -- SELECT * FROM perfiles;
+-- SELECT * FROM estadisticas;
+-- SELECT * FROM partidas;

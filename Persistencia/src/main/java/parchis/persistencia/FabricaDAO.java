@@ -12,4 +12,12 @@ public final class FabricaDAO {
     public static IPerfilDAO crearPerfilDAO() {
         return new PerfilDAOMySQL();
     }
+
+    public static IEstadisticaDAO crearEstadisticaDAO() {
+        return new EstadisticaDAOMySQL();
+    }
+
+    public static IPartidaDAO crearPartidaDAO() {
+        return new PartidaDAOMySQL();
+    }
 }
